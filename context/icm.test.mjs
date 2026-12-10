@@ -28,11 +28,15 @@ function mock(...responses) {
 }
 
 test('publishes approved bytes and verifies on a separate anonymous read', async () => {
-  const { provider, calls } = mock(plain(baseline), Response.json({ ok: true }), plain(markdown));
+  const { provider, calls } = mock(plain(baseline), Response.json({ ok: true, version: 5, updated_at: new Date().toISOString() }), plain(markdown));
   const receipt = await provider.publish(approval);
   assert.equal(receipt.status, 'accepted');
-  assert.equal(receipt.verification, 'matched');
-  assert.equal(receipt.contentDigest, approval.approvedDigest);
+  assert.equal(receipt.verification, 'byte_exact');
+  assert.equal(receipt.approvedDigest, approval.approvedDigest);
+  assert.equal(receipt.observedDigest, approval.approvedDigest);
+  assert.equal(receipt.transportAcknowledgement, 'http_success');
+  assert.equal(receipt.writeHttpStatus, 200);
+  assert.equal(receipt.responseSchema, 'documented_llm_txt_update');
   assert.equal(receipt.objectId, objectId);
   assert.ok(Number.isFinite(Date.parse(receipt.timestamp)));
   assert.ok(!JSON.stringify(receipt).includes(apiKey));
@@ -55,7 +59,9 @@ test('an ambiguous write is never replayed and reports public verification', asy
   const { provider, calls } = mock(plain(baseline), new Error(apiKey), plain(markdown));
   const receipt = await provider.publish(approval);
   assert.equal(receipt.status, 'indeterminate');
-  assert.equal(receipt.verification, 'matched');
+  assert.equal(receipt.transportAcknowledgement, 'indeterminate');
+  assert.equal(receipt.responseSchema, null);
+  assert.equal(receipt.verification, 'byte_exact');
   assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
   assert.ok(!JSON.stringify(receipt).includes(apiKey));
 });
@@ -134,7 +140,7 @@ test('custom public identifier uses the configured credential route and verifies
   });
   await provider.checkReadAccess();
   const receipt = await provider.publish({ ...approval, objectId: alias });
-  assert.equal(receipt.verification, 'matched');
+  assert.equal(receipt.verification, 'byte_exact');
   assert.equal(receipt.writeObjectId, objectId);
   assert.deepEqual(calls, [
     ['/api/objects/icm_test/context', 'GET', true],
@@ -155,4 +161,73 @@ test('divergent credential route blocks publication', async () => {
     },
   });
   assert.equal((await provider.publish({ ...approval, objectId: 'icm_custom' })).status, 'conflict');
+});
+
+test('separates a successful HTTP response from an unavailable response schema', async () => {
+  const { provider } = mock(
+    plain(baseline), new Response(null, { status: 204 }), plain(markdown.slice(0, -1)),
+  );
+  const receipt = await provider.publish(approval);
+  assert.equal(receipt.transportAcknowledgement, 'http_success');
+  assert.equal(receipt.writeHttpStatus, 204);
+  assert.equal(receipt.responseSchema, 'empty');
+  assert.equal(receipt.verification, 'equivalent_without_final_lf');
+  assert.equal(receipt.semanticEquivalent, true);
+  assert.equal(receipt.observedDigest, digest(markdown.slice(0, -1)));
+  assert.notEqual(receipt.approvedDigest, receipt.observedDigest);
+});
+
+test('does not treat paragraph or whitespace changes as equivalent', async () => {
+  for (const [draft, observed] of [
+    ['# Updated\n\n', '# Updated'],
+    ['# Updated \n', '# Updated'],
+    ['# Updated\r\n', '# Updated'],
+    ['# Updated\n', '# Edited'],
+    ['# Updated', '# Updated\n'],
+  ]) {
+    const { provider } = mock(plain(baseline), Response.json({ ok: true }), plain(observed));
+    const receipt = await provider.publish({ ...approval, markdown: draft, approvedDigest: digest(draft) });
+    assert.equal(receipt.verification, 'mismatch');
+    assert.equal(receipt.semanticEquivalent, false);
+  }
+});
+
+test('already published content with a single omitted final LF issues no PUT', async () => {
+  const observed = markdown.slice(0, -1);
+  const { provider, calls } = mock(plain(observed));
+  const receipt = await provider.publish({ ...approval, expectedDigest: digest(observed) });
+  assert.equal(receipt.status, 'unchanged');
+  assert.equal(receipt.transportAcknowledgement, 'not_attempted');
+  assert.equal(receipt.verification, 'equivalent_without_final_lf');
+  assert.equal(calls.length, 1);
+});
+
+test('rejects synthetic owner, convenience, workspace, listener and labelled bearer secrets offline', async () => {
+  const { provider, calls } = mock();
+  for (const prefix of ['icm_sk_', 'kicm_', 'wsk_', 'lcm_', 'ICM_OWNER_API_KEY=', 'Authorization: Bearer ']) {
+    const payload = '# Profile\n' + prefix + 'synthetic-placeholder';
+    await assert.rejects(
+      provider.publish({ ...approval, markdown: payload, approvedDigest: digest(payload) }),
+      /invalid_public_markdown/,
+    );
+  }
+  assert.equal(calls.length, 0);
+  const publicId = '# Profile\nICM: icm_public_example';
+  const configured = mock(plain(publicId)).provider;
+  assert.equal((await configured.publish({
+    ...approval, markdown: publicId, approvedDigest: digest(publicId), expectedDigest: digest(publicId),
+  })).status, 'unchanged');
+});
+
+test('malformed acknowledgement records HTTP status and never exposes body data', async () => {
+  const { provider, calls } = mock(plain(baseline),
+    new Response(apiKey, { status: 201, headers: { 'content-type': 'application/json' } }),
+    plain(markdown));
+  const receipt = await provider.publish(approval);
+  assert.equal(receipt.transportAcknowledgement, 'http_success');
+  assert.equal(receipt.writeHttpStatus, 201);
+  assert.equal(receipt.responseSchema, 'unreadable');
+  assert.equal(receipt.semanticEquivalent, true);
+  assert.ok(!JSON.stringify(receipt).includes(apiKey));
+  assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
 });

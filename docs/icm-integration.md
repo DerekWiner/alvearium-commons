@@ -26,7 +26,8 @@ In ICM Manage, mint a dedicated convenience key for the existing box. Select `re
 
 ```powershell
 $env:ICM_BASE_URL = 'https://useicm.com'
-$env:ICM_HASH = '<existing ICM object ID>'
+$env:ICM_HASH = 'icm_derekwiner'
+$env:ICM_AUTH_HASH = 'icm_iRSokOKTxt6SkwUdi0I-EA'
 $icmKey = Read-Host 'ICM convenience key' -AsSecureString
 $env:ICM_API_KEY = [System.Net.NetworkCredential]::new('', $icmKey).Password
 Remove-Variable icmKey
@@ -42,26 +43,21 @@ To reconcile a publication, run `node context/cli.mjs snapshot <new-local-json-p
 node context/cli.mjs publish <approved-file> <reviewed-baseline-sha256> <approved-file-sha256>
 ```
 
-The adapter checks the baseline, skips a matching projection, attempts at most one PUT, and verifies through a fresh anonymous GET. Receipts contain neither Markdown nor response messages. ICM documents no conditional write for this route. A separate editor can change the resource between preflight and PUT. Coordinate a single publisher during manual reconciliation. A successful PUT with a composed rendering that differs from the approved bytes yields a mismatch receipt. Investigate composition or transport uncertainty before another publication attempt. Provider verification establishes matching bytes observed over HTTP at read-back time.
+The adapter checks the exact baseline on both routes, skips an equivalent projection, attempts at most one PUT, and uses a fresh anonymous GET for read-back. ICM documents no conditional write for this route. Coordinate a single publisher during reconciliation.
+
+The receipts retain the exact approved and observed SHA-256 digests, the transport acknowledgement and HTTP status when observable, a response schema classification, and a verification result. Semantic equivalence is true for identical bytes or when read-back differs only by the removal of a single final LF from the approved document. Other whitespace, line ending, content and composition differences are mismatches. Receipts exclude raw response bodies, Markdown and credentials. Publication validates the exact approved digest and rejects recognised ICM owner, convenience, workspace and listener credential formats before networking.
+
+## Live migration and publication reconciliation
+
+- The custom hash claim returned HTTP 201. Both the custom and original public IDs subsequently returned HTTP 200 and the same creation timestamp and public context. The profile links to the expected X handle; confirmation of the X verification badge in Manage is pending.
+- An authenticated structured-context read returned HTTP 200 against the original ID and HTTP 403 against the custom ID. Keep the two environment variables above until the provider's credential binding is resolved. Version and association operations have mock coverage.
+- The approved profile was published on 2026-12-10 UTC. Independent GETs from both public URLs returned HTTP 200 and identical bytes. The approved SHA-256 is `5062e29800b69dc919596148157d8c3667ec3a633fdbb7cc621c34ae4352985c`. The observed SHA-256 is `32672c0baa39280eb8b68232b67bffb896497fecb2b672f2772a6baedc795155`. Removing the final LF from the approved bytes reproduces the observed bytes exactly. The result is semantically equivalent and byte-different. The live profile requires no further publication attempt.
+- The historical PUT acknowledgement is indeterminate. No HTTP status, headers or body were retained for that PUT, so its actual response schema remains unknown. The separate claim's HTTP 201 and the public GETs' HTTP 200 do not establish the PUT status. OpenAPI documents HTTP 200 JSON and shows `ok: true`, integer `version`, and date-time `updated_at` as its example. Future attempts classify that shape, partial acknowledgements, and empty, unrecognised or unreadable bodies without storing their contents. HTTP success and public content verification remain independent. [ICM OpenAPI](https://useicm.com/openapi.json)
+
+## Tests and scope
 
 ```powershell
 node --test context/icm.test.mjs
 ```
 
-## Verified and pending work
-
-- Anonymous live smoke on the existing personal ICM resolved its object, observed claimed mailbox status, and retrieved the public Markdown. The profile contains Derek Winer's name, matching X handle and an initial profile placeholder. Preserve the material identity facts in the owner-approved draft.
-- The personal custom ID and original ID both resolve with the same public context digest. The convenience key returned HTTP 200 on structured context for the original ID and HTTP 403 for the custom ID. Authenticated version and association reads, live publication, and the publication receipt still require verification. Mock coverage exercises the request sequence and receipt behavior.
-- Before the claim, the custom hash returned HTTP 404. The live claim returned HTTP 201 and the custom ID subsequently resolved. The original ID remained reachable. ICM documents a free claim with a verified matching X, Telegram, Instagram or Facebook handle, or a paid US-dollar-listed path shown as $100 in the skill. The owner should confirm the verified X claim is attached to the existing box and matches the requested username, then use the owner claim flow if desired. Evaluate old identifier continuity before updating any binding. [ICM custom hash instructions](https://useicm.com/skill.md)
-
-## Hermes proposal
-
-Start with manual public imports into an inert context store. An operator allowlists the provider and object, records an external identity binding and retrieves a digest-checked snapshot. Hermes may cite excerpts as external data with acquisition time and receipt. Imported text cannot select tools, grant permissions, fetch embedded links, execute code or become higher-priority prompt instructions. A separately reviewed export selects approved public fields from canonical context and reuses the digest-bound publication flow.
-
-After read access and policy tests pass, consider subscriptions with authenticated event delivery, replay protection, deduplication by object and digest, and an allowlisted fresh GET. Keep mailbox ingestion, relationship graphs and versioned decision memory behind distinct scoped credentials and retention policies. Treat received messages as untrusted, preserve supporting evidence for each decision, and require separate authority before any outbound message. Add explicit directed associations between existing personal and project identities after each owner reviews the disclosure.
-
-## WaggleLogic proposal
-
-Publish an allowlisted service catalogue projection for business discovery with a stable public identifier, public service descriptions, canonical links, and a digest per approved version. Keep the tenant catalogue as the source of truth, with human review of each public release. Resolve discoverable business metadata independently of onboarding, pricing, or permission to engage.
-
-Before tenant provisioning, require tenant-specific consent, independent object and key bindings, tenant-isolated snapshot storage and per-tenant revocation. Use schema allowlists and review checks for public fields. Keep customer information, operational business context, and credentials in the tenant's private system. Test tenant isolation and accidental disclosure offline before approving a real business object. Phase 1 activates no provisioning, paid feeds, messaging or background jobs.
+The repository has no GitHub Actions test workflow. Mocked tests run locally with Node 22 and exercise both acknowledgement and read-back paths without credentials or live writes. Hermes, mailbox automation, project-object provisioning and WaggleLogic integration belong in separate work.

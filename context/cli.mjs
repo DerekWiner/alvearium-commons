@@ -21,7 +21,7 @@ try {
     const markdown = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(handle);
     const receipt = await provider.publish({ objectId, markdown, expectedDigest, approvedDigest });
     console.log(JSON.stringify(receipt));
-    if (!['accepted', 'unchanged'].includes(receipt.status) || receipt.verification !== 'matched') {
+    if (!receipt.semanticEquivalent) {
       process.exitCode = 1;
     }
   } else {
