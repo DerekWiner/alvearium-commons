@@ -29,10 +29,11 @@ export class IcmProvider {
   #key;
   #origin;
   #objectId;
+  #authObjectId;
   #fetch;
   #retryAfter = 0;
 
-  constructor({ baseUrl = production, objectId, apiKey, fetchImpl = fetch }) {
+  constructor({ baseUrl = production, objectId, authObjectId = objectId, apiKey, fetchImpl = fetch }) {
     let url;
     try { url = new URL(baseUrl); } catch { throw new IcmError('invalid_base_url'); }
     if (url.protocol !== 'https:' || url.href !== url.origin + '/') {
@@ -43,6 +44,7 @@ export class IcmProvider {
     }
     this.#origin = url.origin;
     this.#objectId = this.#validate(objectId);
+    this.#authObjectId = this.#validate(authObjectId);
     this.#key = apiKey;
     this.#fetch = fetchImpl;
   }
@@ -50,6 +52,7 @@ export class IcmProvider {
   static fromEnv(env = process.env) {
     return new IcmProvider({
       baseUrl: env.ICM_BASE_URL, objectId: env.ICM_HASH, apiKey: env.ICM_API_KEY,
+      authObjectId: env.ICM_AUTH_HASH,
     });
   }
 
@@ -65,6 +68,7 @@ export class IcmProvider {
     if (authenticated && (!this.#key || objectId !== this.#objectId)) {
       throw new IcmError('credentials_required_for_object');
     }
+    const routeId = authenticated ? this.#authObjectId : objectId;
     const write = markdown !== undefined;
     const plain = !write && suffix === '/llm.txt';
     const headers = { Accept: plain ? 'text/plain' : 'application/json' };
@@ -75,7 +79,7 @@ export class IcmProvider {
       if (Date.now() < this.#retryAfter) throw new IcmError('rate_limited', 429);
       let response;
       try {
-        response = await this.#fetch(`${this.#origin}/api/objects/${objectId}${suffix}`, {
+        response = await this.#fetch(`${this.#origin}/api/objects/${routeId}${suffix}`, {
           method: write ? 'PUT' : 'GET', headers, redirect: 'error', cache: 'no-store',
           signal: AbortSignal.timeout(4000),
           body: write ? JSON.stringify({ body: markdown }) : undefined,
@@ -148,6 +152,10 @@ export class IcmProvider {
     return this.#request(objectId, '/icm-associations', { authenticated: true });
   }
 
+  async checkReadAccess() {
+    await this.#request(this.#objectId, '/context', { authenticated: true });
+  }
+
   #receipt(objectId, contentDigest, operation, status, verification) {
     return {
       timestamp: new Date().toISOString(), objectId, contentDigest,
@@ -167,13 +175,21 @@ export class IcmProvider {
     if (approvedDigest !== contentDigest || !/^[a-f0-9]{64}$/.test(expectedDigest)) {
       throw new IcmError('approval_required');
     }
-    const receipt = (status, verification) =>
-      this.#receipt(objectId, contentDigest, 'publish', status, verification);
+    const receipt = (status, verification) => ({
+      ...this.#receipt(objectId, contentDigest, 'publish', status, verification),
+      writeObjectId: this.#authObjectId,
+    });
     const before = await this.retrieve(objectId);
     if (before.receipt.contentDigest !== expectedDigest) {
       return receipt('conflict', 'not_attempted');
     }
     if (before.receipt.contentDigest === contentDigest) return receipt('unchanged', 'matched');
+    if (this.#authObjectId !== objectId) {
+      const writeTarget = await this.retrieve(this.#authObjectId);
+      if (writeTarget.receipt.contentDigest !== expectedDigest) {
+        return receipt('conflict', 'not_attempted');
+      }
+    }
     let acknowledged = false;
     try {
       const result = await this.#request(objectId, '/llm.txt', { markdown, authenticated: true });

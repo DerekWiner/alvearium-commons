@@ -119,3 +119,40 @@ test('request timeout is bounded and server-controlled text stays out of errors'
   await assert.rejects(provider.retrieve(), { message: 'ICM transport_or_response_failure' });
   assert.equal(attempts, 2);
 });
+
+test('custom public identifier uses the configured credential route and verifies the public projection', async () => {
+  const alias = 'icm_custom';
+  const responses = [Response.json({}), plain(baseline), plain(baseline),
+    Response.json({ ok: true }), plain(markdown)];
+  const calls = [];
+  const provider = new IcmProvider({
+    objectId: alias, authObjectId: objectId, apiKey,
+    fetchImpl: async (url, options) => {
+      calls.push([new URL(url).pathname, options.method, Boolean(options.headers.Authorization)]);
+      return responses.shift();
+    },
+  });
+  await provider.checkReadAccess();
+  const receipt = await provider.publish({ ...approval, objectId: alias });
+  assert.equal(receipt.verification, 'matched');
+  assert.equal(receipt.writeObjectId, objectId);
+  assert.deepEqual(calls, [
+    ['/api/objects/icm_test/context', 'GET', true],
+    ['/api/objects/icm_custom/llm.txt', 'GET', false],
+    ['/api/objects/icm_test/llm.txt', 'GET', false],
+    ['/api/objects/icm_test/llm.txt', 'PUT', true],
+    ['/api/objects/icm_custom/llm.txt', 'GET', false],
+  ]);
+});
+
+test('divergent credential route blocks publication', async () => {
+  const responses = [plain(baseline), plain('unexpected')];
+  const provider = new IcmProvider({
+    objectId: 'icm_custom', authObjectId: objectId, apiKey,
+    fetchImpl: async (_url, options) => {
+      assert.equal(options.method, 'GET');
+      return responses.shift();
+    },
+  });
+  assert.equal((await provider.publish({ ...approval, objectId: 'icm_custom' })).status, 'conflict');
+});

@@ -12,7 +12,7 @@ try {
     if (command === 'snapshot') await exportSnapshot(path, snapshot);
     let authenticatedRead = 'not_configured';
     if (command === 'smoke' && provider.capabilities().credentialsConfigured) {
-      await provider.versions();
+      await provider.checkReadAccess();
       authenticatedRead = 'ok';
     }
     console.log(JSON.stringify({ identity, ...snapshot.receipt, authenticatedRead }));
