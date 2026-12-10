@@ -204,7 +204,9 @@ test('already published content with a single omitted final LF issues no PUT', a
 
 test('rejects synthetic owner, convenience, workspace, listener and labelled bearer secrets offline', async () => {
   const { provider, calls } = mock();
-  for (const prefix of ['icm_sk_', 'kicm_', 'wsk_', 'lcm_', 'ICM_OWNER_API_KEY=', 'Authorization: Bearer ']) {
+  for (const prefix of [
+    'icm_sk_', 'icm_live_', 'kicm_', 'wsk_', 'lcm_', 'ICM_OWNER_API_KEY=', 'Authorization: Bearer ',
+  ]) {
     const payload = '# Profile\n' + prefix + 'synthetic-placeholder';
     await assert.rejects(
       provider.publish({ ...approval, markdown: payload, approvedDigest: digest(payload) }),

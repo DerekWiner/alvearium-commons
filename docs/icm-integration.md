@@ -60,4 +60,4 @@ The receipts retain the exact approved and observed SHA-256 digests, the transpo
 node --test context/icm.test.mjs
 ```
 
-The repository has no GitHub Actions test workflow. Mocked tests run locally with Node 22 and exercise both acknowledgement and read-back paths without credentials or live writes. Hermes, mailbox automation, project-object provisioning and WaggleLogic integration belong in separate work.
+GitHub Actions runs the same mocked suite on Node 22 for pull requests and pushes to main. It exercises acknowledgement and read-back paths without credentials or live ICM requests. Hermes, mailbox automation, project-object provisioning and WaggleLogic integration belong in separate work.

@@ -5,7 +5,7 @@ const production = 'https://useicm.com';
 const limit = 1024 * 1024;
 const adapterVersion = '0.2.0';
 const objectPattern = /^icm_[A-Za-z0-9_-]{3,64}$/;
-const credentialPattern = /(?:icm_sk_|kicm_|wsk_|lcm_)[A-Za-z0-9_-]+/i;
+const credentialPattern = /(?:icm_sk_|icm_live_|kicm_|wsk_|lcm_)[A-Za-z0-9_-]+/i;
 const credentialAssignment = /\b(?:ICM_(?:OWNER_)?API_KEY\s*[:=]|Authorization\s*:\s*Bearer\s+)\s*["'`]?[A-Za-z0-9._~+/-]{12,}/i;
 
 class IcmError extends Error {
