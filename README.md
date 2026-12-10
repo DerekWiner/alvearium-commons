@@ -36,3 +36,7 @@ This repository establishes the intended purpose. A complete adapter framework, 
 ## Next milestone
 
 Define the receipt format and create one mock adapter with tests. Add a second adapter only after the first end-to-end example is reproducible.
+
+## Optional ICM context adapter
+
+See [ICM integration phase 1](docs/icm-integration.md) for the provider boundary, Windows setup, smoke test, and publication workflow.
