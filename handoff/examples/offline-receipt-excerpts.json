@@ -1,0 +1,110 @@
+{
+  "evidence": "Sanitised excerpts of the accepted offline baseline runs, before adding declared agent roles. No live model invocation.",
+  "examples": [
+    {
+      "taskId": "baseline",
+      "status": "agreed",
+      "lineage": null,
+      "disagreement": [],
+      "producer": {
+        "method": "fixture.resource-events.map",
+        "commitment": "047b9e89b54e3c28b01d497555ed708bbf614ae64838ab0933b1a1a253f0f01d",
+        "inputSha256": "d90e7ba8e013e44b95debf1a01f3be609742ab984f67fe903c5b71cab5cf5fb7",
+        "result": {
+          "completedResources": [
+            "r01",
+            "r02",
+            "r05"
+          ],
+          "duplicateRows": 1,
+          "uniqueEvents": 7
+        }
+      },
+      "review": {
+        "method": "codex.local.sqlite.v1",
+        "commitment": "4e6c39959a88ab9007915ad5be97d55625f8a07069d71725deabf0cd8cdd880d",
+        "result": {
+          "completedResources": [
+            "r01",
+            "r02",
+            "r05"
+          ],
+          "duplicateRows": 1,
+          "uniqueEvents": 7
+        }
+      }
+    },
+    {
+      "taskId": "deliberate-conflict",
+      "status": "conflict",
+      "lineage": null,
+      "disagreement": [
+        "duplicateRows"
+      ],
+      "producer": {
+        "method": "fixture.resource-events.map",
+        "commitment": "81c4f03bf0db644a5f619ab6c536079159d84e0445b9aa7aea2d94645dc9ed28",
+        "inputSha256": "d90e7ba8e013e44b95debf1a01f3be609742ab984f67fe903c5b71cab5cf5fb7",
+        "result": {
+          "completedResources": [
+            "r01",
+            "r02",
+            "r05"
+          ],
+          "duplicateRows": 1,
+          "uniqueEvents": 7
+        }
+      },
+      "review": {
+        "method": "codex.local.sqlite.v1",
+        "commitment": "f0cd84771679d0d49b6f7f94c8c6e3c2a97379465645909cc904a824d0f9f522",
+        "result": {
+          "completedResources": [
+            "r01",
+            "r02",
+            "r05"
+          ],
+          "duplicateRows": 0,
+          "uniqueEvents": 7
+        }
+      }
+    },
+    {
+      "taskId": "follow-on",
+      "status": "agreed",
+      "lineage": {
+        "parent_receipt_sha256": "b4f17eb9f743be77d3479442c9472c1ca8fa4d84149b3c680c5fcd5453115416",
+        "parent_task_id": "baseline",
+        "relationship": "derived-from"
+      },
+      "disagreement": [],
+      "producer": {
+        "method": "fixture.resource-events.map",
+        "commitment": "a9c6d21f4844ee1fca934cb06c19527fd42b28721d4aff60cdf59551c09c5665",
+        "inputSha256": "d90e7ba8e013e44b95debf1a01f3be609742ab984f67fe903c5b71cab5cf5fb7",
+        "result": {
+          "stateCounts": {
+            "cancelled": 1,
+            "completed": 3,
+            "confirmed": 1,
+            "declined": 1,
+            "requested": 1
+          }
+        }
+      },
+      "review": {
+        "method": "codex.local.sqlite.v1",
+        "commitment": "b53b383a55d9b751e48df625ee4efc0b7ffd36d2c2ae69183f547c4965c3bf64",
+        "result": {
+          "stateCounts": {
+            "cancelled": 1,
+            "completed": 3,
+            "confirmed": 1,
+            "declined": 1,
+            "requested": 1
+          }
+        }
+      }
+    }
+  ]
+}

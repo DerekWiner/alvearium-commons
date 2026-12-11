@@ -40,3 +40,7 @@ Define the receipt format and create one mock adapter with tests. Add a second a
 ## Optional ICM context adapter
 
 See [ICM integration phase 1](docs/icm-integration.md) for the provider boundary, Windows setup, smoke test, and publication workflow.
+
+## Offline research handoff
+
+The [local handoff demo](handoff/README.md) connects REA Orchestrator dispatch and REA Core validation to separately committed producer and reviewer results.

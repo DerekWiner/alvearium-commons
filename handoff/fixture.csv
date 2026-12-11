@@ -1,0 +1,9 @@
+event_id,resource_id,state
+e01,r01,confirmed
+e02,r02,requested
+e03,r02,completed
+e04,r03,declined
+e05,r01,completed
+e05,r01,completed
+e06,r04,cancelled
+e07,r05,completed
